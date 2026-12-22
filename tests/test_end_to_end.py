@@ -147,11 +147,70 @@ class EndToEndTest(unittest.TestCase):
     def test_test_mode_lights_every_signal(self):
         argv = ["ampel.py", "--test", "--config", self.config()]
         with mock.patch.object(sys, "argv", argv), mock.patch("time.sleep"), \
+                mock.patch("signal.signal"), \
                 mock.patch.object(ampel, "service_is_running", return_value=False), \
                 mock.patch("builtins.print") as printed:
             self.assertEqual(ampel.main(), 0)
         names = [call.args[0] for call in printed.call_args_list]
         self.assertEqual(names, ["red", "yellow", "green", "red+yellow", "off"])
+
+    def start(self, *args):
+        self.script("systemctl", "exit 3")  # the service is not running
+        env = dict(os.environ, PATH=self.dir + os.pathsep + os.environ["PATH"],
+                   PYTHONDONTWRITEBYTECODE="1")
+        process = subprocess.Popen(
+            [sys.executable, os.path.join(PROJECT, "ampel.py"), *args],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.addCleanup(process.kill)
+        return process
+
+    def test_test_mode_turns_the_lamps_off_when_killed(self):
+        for ending in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            process = self.start("--test", "--config", self.config())
+            self.assertEqual(process.stdout.readline(), "red\n")
+            time.sleep(0.5)
+            process.send_signal(ending)
+            process.communicate(timeout=10)
+            self.assertIn("0=1", self.lamps())
+            self.assertEqual(sorted(self.lamps()[-3:]), ["0=0", "1=0", "2=0"])
+            os.unlink(self.path("lamps.log"))
+
+    def test_off_uses_the_configured_command_despite_a_broken_file(self):
+        self.script("custom", f'echo "$2=$3" >> "{self.dir}/lamps.log"')
+        self.script("clewarecontrol", "exit 1")
+        command = f"[light]\ncommand = {self.path('custom')}\n"
+        for text in (command, command + "[service]\npoll_interval = abc\n",
+                     "nonsense\n[icinga]\n" + command):
+            with open(self.path("config.ini"), "w") as handle:
+                handle.write(text)
+            process = self.start("--off", "--config", self.path("config.ini"))
+            _, log = process.communicate(timeout=10)
+            self.assertEqual(process.returncode, 0, log)
+            self.assertEqual(sorted(self.lamps()), ["0=0", "1=0", "2=0"])
+            os.unlink(self.path("lamps.log"))
+
+    def test_stops_even_if_the_signal_hits_the_wait(self):
+        # Send the signal at the worst moment: from inside the wait itself.
+        code = (
+            "import signal, sys, threading\n"
+            "import ampel\n"
+            "from icinga_ampel import service\n"
+            "real = service.Service._wait\n"
+            "def wait(self, stop, until):\n"
+            "    lock = getattr(stop, '_cond', None) or threading.Lock()\n"
+            "    with lock:\n"
+            "        signal.raise_signal(signal.SIGTERM)\n"
+            "    real(self, stop, until)\n"
+            "service.Service._wait = wait\n"
+            "sys.argv = ['ampel.py', '--config', sys.argv[1]]\n"
+            "sys.exit(ampel.main())\n"
+        )
+        env = dict(os.environ, PATH=self.dir + os.pathsep + os.environ["PATH"],
+                   PYTHONDONTWRITEBYTECODE="1")
+        done = subprocess.run([sys.executable, "-c", code, self.config()], cwd=PROJECT,
+                              env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(done.returncode, 0, done.stderr)
 
     def test_test_mode_refuses_while_the_service_runs(self):
         argv = ["ampel.py", "--test", "--config", self.config()]

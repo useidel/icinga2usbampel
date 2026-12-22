@@ -6,17 +6,20 @@ from __future__ import annotations
 import json
 import logging
 import os
+import signal
 import subprocess
 import tempfile
 import threading
+import time
 import unittest
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from unittest import mock
 
-from icinga_ampel import config, rules
+from icinga_ampel import config, icinga, rules
 from icinga_ampel.icinga import Icinga
 from icinga_ampel.light import Light, LightError
-from icinga_ampel.service import Service
+from icinga_ampel.service import Service, Stop
 
 NOW = 1_000_000.0
 logging.disable(logging.CRITICAL)
@@ -190,6 +193,25 @@ class ServiceTest(unittest.TestCase):
         self.assertEqual(self.light.sent, [rules.OFF, rules.OFF])
 
 
+    def test_a_malformed_reply_is_a_failed_poll(self):
+        for hosts in ([{"name": "web", "attrs": None}], ["web"], None, 5):
+            self.service.fetch = lambda: (hosts, [])
+            self.assertEqual(self.step(0), rules.OFF)
+
+
+class StopTest(unittest.TestCase):
+    def test_a_signal_ends_the_wait(self):
+        stop = Stop()
+        self.addCleanup(signal.signal, signal.SIGALRM, signal.getsignal(signal.SIGALRM))
+        signal.signal(signal.SIGALRM, stop.set)
+        signal.setitimer(signal.ITIMER_REAL, 0.05)
+        self.assertTrue(stop.wait(10))
+        self.assertTrue(stop.wait(10))  # and stays set
+
+    def test_times_out_when_not_set(self):
+        self.assertFalse(Stop().wait(0.01))
+
+
 class LightTest(unittest.TestCase):
     def run_with(self, returncode):
         self.calls = []
@@ -229,9 +251,21 @@ class ConfigTest(unittest.TestCase):
                 self.load(base.format(url, interval))
 
     def test_errors_do_not_show_the_password(self):
-        with self.assertRaises(config.ConfigError) as caught:
-            self.load("password = top-secret\n")
-        self.assertNotIn("top-secret", str(caught.exception))
+        for text in ("password = top-secret\n", "[icinga]\ntop-secret\n"):
+            with self.assertRaises(config.ConfigError) as caught:
+                self.load(text)
+            self.assertNotIn("top-secret", str(caught.exception))
+
+    def test_errors_say_what_is_wrong(self):
+        good = "[icinga]\nurl=https://a\nuser=u\npassword=p\nca_file=c\n[service]\n"
+        for text, expected in (
+            (good + "poll_interval=abc\n", "poll_interval must be a whole number"),
+            (good + "nonsense\n", "syntax error in line 7"),
+            ("[icinga]\nuser=u\n", "url"),
+        ):
+            with self.assertRaises(config.ConfigError) as caught:
+                self.load(text)
+            self.assertIn(expected, str(caught.exception))
 
 
 class ApiTest(unittest.TestCase):
@@ -260,6 +294,29 @@ class ApiTest(unittest.TestCase):
         self.assertIn("last_hard_state", query["attrs"])
         self.assertIn("host.downtime_depth", query["joins"])
         self.assertEqual(seen[0][1]["Accept"], "application/json")
+
+    def test_a_trickling_reply_times_out_as_a_whole(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                try:
+                    for byte in b'{"results": []}':
+                        self.wfile.write(bytes([byte]))
+                        time.sleep(0.1)
+                except OSError:
+                    pass
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        with mock.patch.object(icinga, "TIMEOUT", 0.3), self.assertRaises(TimeoutError):
+            Icinga(f"http://127.0.0.1:{server.server_port}", "u", "p").fetch()
 
     def test_does_not_follow_redirects(self):
         seen = []

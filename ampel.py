@@ -9,13 +9,12 @@ import logging
 import signal
 import subprocess
 import sys
-import threading
 import time
 
 from icinga_ampel import config, rules
 from icinga_ampel.icinga import Icinga, tls_context
 from icinga_ampel.light import Light, LightError
-from icinga_ampel.service import Service
+from icinga_ampel.service import Service, Stop
 
 SERVICE_NAME = "icinga-ampel"
 TEST_SECONDS = 2
@@ -29,21 +28,19 @@ def service_is_running() -> bool:
     return done.returncode == 0
 
 
-def light_command(path: str) -> str:
-    """Turning the lamps off must work even if the configuration is broken."""
-    try:
-        return config.load(path).command
-    except config.ConfigError:
-        return "clewarecontrol"
-
-
 def test_lamps(light: Light) -> None:
+    # Leave through "finally" on Ctrl+C, a kill or a closed terminal as well.
+    endings = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    for number in endings:
+        signal.signal(number, lambda *_: sys.exit(1))
     try:
         for name in (rules.RED, rules.YELLOW, rules.GREEN, rules.RED_YELLOW):
             print(name, flush=True)
             light.set(name)
             time.sleep(TEST_SECONDS)
     finally:
+        for number in endings:
+            signal.signal(number, signal.SIG_IGN)
         light.set(rules.OFF)
     print(rules.OFF)
 
@@ -61,14 +58,14 @@ def main() -> int:
     try:
         if args.off:
             # Runs after every end of the service, also after a crash or a kill.
-            Light(light_command(args.config)).set(rules.OFF)
+            Light(config.light_command(args.config)).set(rules.OFF)
             logging.info("all lamps switched off")
             return 0
         if args.test:
             if service_is_running():
                 print(f"Stop the service first: sudo systemctl stop {SERVICE_NAME}", file=sys.stderr)
                 return 1
-            test_lamps(Light(light_command(args.config)))
+            test_lamps(Light(config.light_command(args.config)))
             return 0
 
         settings = config.load(args.config)
@@ -81,9 +78,9 @@ def main() -> int:
         logging.error("cannot load the CA certificate: %s", error)
         return 1
 
-    stop = threading.Event()
+    stop = Stop()
     for number in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(number, lambda *_: stop.set())
+        signal.signal(number, stop.set)
     Service(client.fetch, Light(settings.command)).run(stop, settings.poll_interval)
     return 0
 

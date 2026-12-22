@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import base64
 import json
+import queue
 import ssl
+import threading
 import urllib.parse
 import urllib.request
 
-TIMEOUT = 5  # seconds
+TIMEOUT = 5  # seconds for a whole request
 
 ATTRS = (
     "state",
@@ -38,6 +40,30 @@ def tls_context(ca_file: str) -> ssl.SSLContext:
     return context
 
 
+def within(seconds: float, work):
+    """Return work(), or raise TimeoutError once `seconds` have passed.
+
+    The timeout of urllib only limits each wait for data, so a reply that
+    trickles in could take forever. An abandoned thread ends with its request.
+    """
+    outcome = queue.Queue()
+
+    def run():
+        try:
+            outcome.put((work(), None))
+        except Exception as error:
+            outcome.put((None, error))
+
+    threading.Thread(target=run, daemon=True).start()
+    try:
+        result, error = outcome.get(timeout=seconds)
+    except queue.Empty:
+        raise TimeoutError(f"no complete reply within {seconds} seconds") from None
+    if error is not None:
+        raise error
+    return result
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     """urllib would send the password on to wherever a redirect points."""
 
@@ -56,7 +82,7 @@ class Icinga:
         self.opener = urllib.request.build_opener(*handlers)
 
     def fetch(self):
-        """Return (hosts, services). Raises OSError or ValueError on failure."""
+        """Return (hosts, services). Raises an exception on failure."""
         hosts = self._query("hosts", ())
         services = self._query("services", HOST_JOINS)
         return hosts, services
@@ -68,6 +94,8 @@ class Icinga:
             headers=self.headers,
         )
         # Any error, 404 included, is a failed poll: never read it as "no problems".
+        return within(TIMEOUT, lambda: self._load(request))["results"]
+
+    def _load(self, request):
         with self.opener.open(request, timeout=TIMEOUT) as reply:
-            body = json.load(reply)
-        return body["results"]
+            return json.load(reply)

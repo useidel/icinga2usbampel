@@ -3,12 +3,11 @@
 
 from __future__ import annotations
 
-import http.client
 import logging
 import os
+import select
 import socket
 import subprocess
-import threading
 import time
 
 from . import rules
@@ -19,6 +18,30 @@ log = logging.getLogger("icinga-ampel")
 # F11: off after this long without a successful update.
 STALE_AFTER = 120
 STALE_REASON = "no successful update for 120 seconds"
+
+
+class Stop:
+    """A stop flag that a signal handler can set safely.
+
+    threading.Event is not safe there: its lock may be held by the very wait()
+    that the signal interrupts, and set() would then block forever.
+    """
+
+    def __init__(self):
+        self._flag = False
+        self._read, self._write = os.pipe()
+
+    def set(self, *_) -> None:
+        if not self._flag:
+            self._flag = True
+            os.write(self._write, b"x")  # never read, so every later wait() returns
+
+    def is_set(self) -> bool:
+        return self._flag
+
+    def wait(self, seconds: float) -> bool:
+        select.select([self._read], [], [], seconds)
+        return self._flag
 
 
 def notify(message: str) -> None:
@@ -90,7 +113,7 @@ class Service:
         try:
             hosts, services = self.fetch()
             result = rules.evaluate(hosts, services, self.wall())
-        except (OSError, ValueError, KeyError, TypeError, http.client.HTTPException) as error:
+        except Exception as error:  # whatever went wrong, it is a failed poll
             message = f"{type(error).__name__}: {error}"
             if message != self.fetch_error:
                 log.error("cannot read from Icinga2: %s", message)
@@ -127,7 +150,7 @@ class Service:
         else:
             log.info("light %s", self.result.signal)
 
-    def run(self, stop: threading.Event, interval: float) -> None:
+    def run(self, stop: Stop, interval: float) -> None:
         """Poll until `stop` is set. The light is off before and after."""
         self._off()
         notify("READY=1")
@@ -142,7 +165,7 @@ class Service:
             log.info("light off: %s", why)
             self._off()
 
-    def _wait(self, stop: threading.Event, next_poll: float) -> None:
+    def _wait(self, stop: Stop, next_poll: float) -> None:
         stale_at = self.stale_at()
         if stale_at is not None and stale_at < next_poll:
             if stop.wait(max(0.0, stale_at - self.monotonic())):
