@@ -261,6 +261,28 @@ class ApiTest(unittest.TestCase):
         self.assertIn("host.downtime_depth", query["joins"])
         self.assertEqual(seen[0][1]["Accept"], "application/json")
 
+    def test_does_not_follow_redirects(self):
+        seen = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.path)
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        with self.assertRaises(OSError):
+            Icinga(f"http://127.0.0.1:{server.server_port}", "u", "p").fetch()
+        self.assertEqual(len(seen), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

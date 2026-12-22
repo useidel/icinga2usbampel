@@ -38,12 +38,22 @@ def tls_context(ca_file: str) -> ssl.SSLContext:
     return context
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib would send the password on to wherever a redirect points."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None  # the 3xx then raises HTTPError: a failed poll
+
+
 class Icinga:
     def __init__(self, url: str, user: str, password: str, context=None):
         self.url = url.rstrip("/")
         token = base64.b64encode(f"{user}:{password}".encode()).decode()
         self.headers = {"Authorization": "Basic " + token, "Accept": "application/json"}
-        self.context = context
+        handlers = [NoRedirect()]
+        if context is not None:
+            handlers.append(urllib.request.HTTPSHandler(context=context))
+        self.opener = urllib.request.build_opener(*handlers)
 
     def fetch(self):
         """Return (hosts, services). Raises OSError or ValueError on failure."""
@@ -58,6 +68,6 @@ class Icinga:
             headers=self.headers,
         )
         # Any error, 404 included, is a failed poll: never read it as "no problems".
-        with urllib.request.urlopen(request, timeout=TIMEOUT, context=self.context) as reply:
+        with self.opener.open(request, timeout=TIMEOUT) as reply:
             body = json.load(reply)
         return body["results"]
