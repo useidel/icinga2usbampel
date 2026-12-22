@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Icinga2 traffic light: legend card</title>
+<style>
+  @page { size: A5 portrait; margin: 10mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font: 11pt/1.35 system-ui, sans-serif; color: #111; background: #fff;
+         width: 128mm; margin: 0 auto; }
+  h1 { font-size: 16pt; margin: 0 0 4mm; }
+  table { width: 100%; border-collapse: collapse; }
+  td { border-top: 1px solid #999; padding: 2.5mm 0; vertical-align: middle; }
+  td.lamps { width: 22mm; }
+  .light { display: inline-flex; flex-direction: column; gap: 1mm; padding: 1.2mm;
+           background: #222; border-radius: 2mm; }
+  .light i { width: 4.6mm; height: 4.6mm; border-radius: 50%; background: #555; }
+  .light i.red { background: #e5352b; }
+  .light i.yellow { background: #f6c400; }
+  .light i.green { background: #22a447; }
+  b { display: block; font-size: 12pt; }
+  .log { border: 1.5px solid #111; border-radius: 2mm; padding: 3mm; margin-top: 3mm; }
+  code { font-size: 10pt; }
+</style>
+</head>
+<body>
+<h1>What the Icinga2 traffic light means</h1>
+<table>
+  <tr>
+    <td class="lamps"><span class="light"><i class="red"></i><i></i><i></i></span></td>
+    <td><b>Red: act now</b>Something is CRITICAL or DOWN, and nobody has acknowledged it or set a downtime.</td>
+  </tr>
+  <tr>
+    <td class="lamps"><span class="light"><i class="red"></i><i class="yellow"></i><i></i></span></td>
+    <td><b>Red and yellow: known or planned</b>A CRITICAL or DOWN problem is acknowledged or in downtime. There is no new one.</td>
+  </tr>
+  <tr>
+    <td class="lamps"><span class="light"><i></i><i class="yellow"></i><i></i></span></td>
+    <td><b>Yellow: look when you can</b>A WARNING or UNKNOWN, or something not yet checked.</td>
+  </tr>
+  <tr>
+    <td class="lamps"><span class="light"><i></i><i></i><i class="green"></i></span></td>
+    <td><b>Green: all fine</b>Icinga2 reports no problem.</td>
+  </tr>
+  <tr>
+    <td class="lamps"><span class="light"><i></i><i></i><i></i></span></td>
+    <td><b>Off: state unknown</b>Do not assume all is fine. Check the log.</td>
+  </tr>
+</table>
+<div class="log">
+  <b>Which host or service? Why is it off?</b>
+  Look at the log on the Raspberry Pi: ______________________<br>
+  <code>sudo journalctl -u icinga-ampel -n 50</code>
+</div>
+</body>
+</html>

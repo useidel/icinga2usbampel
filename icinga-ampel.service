@@ -1,0 +1,26 @@
+[Unit]
+Description=Icinga2 USB traffic light
+Wants=network-online.target
+After=network-online.target time-sync.target
+# Never give up restarting (F6).
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=icinga-ampel
+Group=icinga-ampel
+ExecStart=/usr/bin/python3 /opt/icinga-ampel/ampel.py
+# Runs after every end of the service, including crashes and watchdog kills (F10).
+ExecStopPost=/usr/bin/python3 /opt/icinga-ampel/ampel.py --off
+Restart=always
+RestartSec=10
+# A hung program stops reporting and is ended.
+WatchdogSec=60
+TimeoutStopSec=20
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

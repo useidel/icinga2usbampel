@@ -1,0 +1,13 @@
+# Local tool settings
+.claude/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local configuration with real values, certificates and keys.
+# config.ini is the template and stays in the repository: put no real password in it.
+*.local.ini
+*.crt
+*.key
+*.pem
