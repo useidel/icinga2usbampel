@@ -45,7 +45,7 @@ jobs:
         run: |
           dpkg-buildpackage -us -uc
           mkdir out
-          cp ../icinga-ampel_*.dsc ../icinga-ampel_*.tar.xz ../icinga-ampel_*.deb ../icinga-ampel_*.changes out/
+          cp ../icinga-ampel_*.dsc ../icinga-ampel_*.tar.xz ../icinga-ampel_*.deb ../icinga-ampel_*.buildinfo ../icinga-ampel_*.changes out/
 
       - name: Check the packages
         run: lintian --fail-on error out/*.changes
