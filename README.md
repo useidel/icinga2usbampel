@@ -62,7 +62,7 @@ sudo systemctl start icinga-ampel
 
 ## Debian package
 
-The [GitHub workflow](.github/workflows/debian-obs.yml) builds and checks the package, then uploads the source package to `home:useidel/icinga2usbampel` on the openSUSE Build Service, which builds it for the Debian and Raspbian repositories of that project. The package has no compiled code, so one `_all.deb` serves every architecture. Only pushes to `main` and manual runs on `main` upload. It needs the repository secret `OBS_API_TOKEN` with the content of an `oscrc` file.
+The [GitHub workflow](.github/workflows/debian-obs.yml) builds and checks the package, then uploads the source package to `home:udoseidel/icinga2usbampel` on the openSUSE Build Service, which builds it for the Debian and Raspbian repositories of that project. The package has no compiled code, so one `_all.deb` serves every architecture. Only pushes to `main` and manual runs on `main` upload. It needs the repository secret `OBS_API_TOKEN` with the content of an `oscrc` file.
 
 The version is the one in `debian/changelog` with the workflow run number appended.
 
