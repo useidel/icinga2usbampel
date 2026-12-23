@@ -92,10 +92,14 @@ jobs:
           printf '%s\n' "$OSCRC" > "$HOME/.config/osc/oscrc"
 
       - name: Upload the source package to OBS
+        env:
+          # Handed over as a variable so that the shell never runs any of it.
+          # A manual run has no commit message.
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           osc checkout "$OBS_PROJECT" "$OBS_PACKAGE"
           cd "$OBS_PROJECT/$OBS_PACKAGE"
           rm -f icinga-ampel_*.dsc icinga-ampel_*.tar.xz
           cp "$GITHUB_WORKSPACE"/out/*.dsc "$GITHUB_WORKSPACE"/out/*.tar.xz .
           osc addremove
-          osc commit -m "GitHub run $GITHUB_RUN_NUMBER, commit $GITHUB_SHA"
+          osc commit -m "${COMMIT_MSG:-Manual run of commit $GITHUB_SHA}"
