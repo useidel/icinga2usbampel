@@ -1,0 +1,4 @@
+# Cleware devices (vendor 0d50): let the icinga-ampel service user control them.
+# clewarecontrol uses libusb or hidraw, depending on how it was built.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0d50", GROUP="icinga-ampel", MODE="0660"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d50", GROUP="icinga-ampel", MODE="0660"

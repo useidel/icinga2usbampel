@@ -1,6 +1,6 @@
 # User guide: Icinga2 USB-Ampel
 
-**Draft.** These steps have not been run as a whole. The device rule is still to be completed.
+**Draft.** These steps have not been run as a whole.
 
 ## Installation
 
@@ -60,7 +60,14 @@
    sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin icinga-ampel
    ```
 
-5. Add the device rule that lets `icinga-ampel` control the light. *To be completed: the rule.*
+5. Copy the project folder to the Pi. In that folder, install the device rule [`icinga-ampel.udev`](icinga-ampel.udev), which lets the `icinga-ampel` group control Cleware devices. The installed file name must end in `.rules`.
+
+   ```
+   sudo install -m 644 icinga-ampel.udev /etc/udev/rules.d/60-icinga-ampel.rules
+   sudo udevadm control --reload-rules
+   ```
+
+   Then unplug the light and plug it in again, so that the rule is applied.
 
 6. Check that the service user can control the light. These commands switch the red lamp on and off again.
 
@@ -69,7 +76,7 @@
    sudo -u icinga-ampel clewarecontrol -as 0 0
    ```
 
-7. Copy the project folder to the Pi. In that folder, install the program and the systemd unit. The service is started at the end of Configuration.
+7. In the project folder, install the program and the systemd unit. The service is started at the end of Configuration.
 
    ```
    sudo install -d -m 755 /opt/icinga-ampel/icinga_ampel
@@ -200,6 +207,6 @@ Start with the log and the service status (`sudo systemctl status icinga-ampel`)
 | Off | Icinga2 returns no hosts or services | Permissions of the API user |
 | Off | The light or the Pi has no power or connection | Cable and power |
 | One lamp never lights | Dead lamp or failed command | Run the test mode, then read the log |
-| Light not found | USB connection or device rule | `sudo clewarecontrol -l`, then the same as `icinga-ampel` |
+| Light not found | USB connection or device rule | `sudo clewarecontrol -l`, then the same as `icinga-ampel`. If only the latter fails, check `/etc/udev/rules.d/60-icinga-ampel.rules` and replug the light |
 | Always yellow | UNKNOWN, never-checked or noisy checks | The log names them; fix them in Icinga2 |
 | Does not match Icinga2 | State not yet confirmed, or an old result | Wait for confirmation; check when the object was last checked |

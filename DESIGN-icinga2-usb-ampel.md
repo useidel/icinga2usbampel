@@ -49,7 +49,7 @@ A poll starts every 15 seconds, or at the configured shorter interval, measured 
 
 ## User, settings and password
 
-The service runs as its own system user, `icinga-ampel`, with no login, password or `sudo` rights. The device rule gives this user access to the light. The service, the "all off" step and the test mode all run as this user.
+The service runs as its own system user, `icinga-ampel`, with no login, password or `sudo` rights. The device rule, [`icinga-ampel.udev`](icinga-ampel.udev), gives this user's group access to Cleware devices (USB vendor `0d50`), both as USB and as hidraw devices, because clewarecontrol uses one or the other depending on how it was built. The service, the "all off" step and the test mode all run as this user.
 
 Settings and the password are kept in `/etc/icinga-ampel/config.ini`. The file belongs to `root`, the service's group can read it and nobody else can (mode `0640`). Changes take effect after a restart.
 

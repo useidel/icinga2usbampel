@@ -35,7 +35,7 @@ The light goes off:
 
 ## Installation
 
-Follow the [user guide](USER-GUIDE-icinga2-usb-ampel.md). It covers the API user, the service user, the certificate, the configuration and the systemd service. You need to supply a device rule that lets the `icinga-ampel` user control the light.
+Follow the [user guide](USER-GUIDE-icinga2-usb-ampel.md). It covers the API user, the service user, the device rule, the certificate, the configuration and the systemd service.
 
 ## Configuration
 
@@ -76,6 +76,7 @@ No light, Icinga2 or systemd is needed. The end-to-end tests use `openssl` and a
 | `icinga_ampel/light.py` | Light control through `clewarecontrol` |
 | `icinga_ampel/service.py` | Polling loop, stale data, logging, watchdog |
 | `icinga-ampel.service` | systemd unit |
+| `icinga-ampel.udev` | udev rule giving the service user access to the light |
 | `tests/` | Unit and end-to-end tests |
 
 ## Documentation
