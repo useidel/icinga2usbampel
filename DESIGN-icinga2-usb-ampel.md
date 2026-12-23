@@ -9,6 +9,7 @@ The program is written in Python, drives the light through clewarecontrol and is
 | Language | Python | The maintainer is comfortable with it, and speed is not a concern |
 | Light control | Call clewarecontrol, kept in a separate part of the program | Already tested on the Raspberry Pi; it can be replaced without touching the colour rules |
 | Service manager | systemd runs and restarts the program | Already part of Raspberry Pi OS |
+| Packaging | One Debian package, `icinga-ampel`, for all architectures, built on the openSUSE Build Service from a GitHub workflow | Meets the single-file requirement; `apt` installs, upgrades and removes it |
 
 ## Handling F10
 
@@ -73,13 +74,19 @@ The 120-second and 10-minute limits from F11 are fixed, not settings. The passwo
 - The service is stopped before the test mode (F8) runs, and started again afterwards.
 - The clocks of the Raspberry Pi and the Icinga2 server are kept synchronised, because F11 compares their times.
 
-## Open items
+## Packaging, install and uninstall
 
-The PRD requires that only a single file needs to be copied to the Raspberry Pi. How to do this is not yet decided:
+The PRD requires that only a single file needs to be copied to the Raspberry Pi. That file is the Debian package; it can also be installed from the download repository. The steps are in the [user guide](USER-GUIDE-icinga2-usb-ampel.md).
 
-- [ ] Packaging
-- [ ] Install
-- [ ] Uninstall
+| Topic | Behaviour |
+| --- | --- |
+| Program | Installed in `/usr/share/icinga-ampel/`; a manual installation uses `/opt/icinga-ampel/` |
+| Service user and device rule | Set up by the package |
+| Configuration | The template is copied to `/etc/icinga-ampel/config.ini` only if the file is missing |
+| Service | Not enabled or started on install, because the configuration still holds placeholders; restarted on upgrade if running |
+| Uninstall | `apt remove` stops the service and removes the program; `apt purge` also deletes `config.ini` |
+
+The configuration and the CA certificate are still set up by hand. `clewarecontrol` is only a recommended dependency.
 
 ## To verify in milestone 1
 

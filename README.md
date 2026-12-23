@@ -35,7 +35,7 @@ The light goes off:
 
 ## Installation
 
-A Debian package is described under [Debian package](#debian-package). For a manual installation, follow the [user guide](USER-GUIDE-icinga2-usb-ampel.md). It covers the API user, the service user, the device rule, the certificate, the configuration and the systemd service.
+Follow the [user guide](USER-GUIDE-icinga2-usb-ampel.md). It covers the API user, installation from the Debian package or by hand, the certificate, the configuration, the systemd service and uninstalling.
 
 ## Configuration
 
@@ -56,7 +56,7 @@ sudo systemctl enable --now icinga-ampel      # start now and at boot
 sudo journalctl -u icinga-ampel -n 50         # why is it this colour?
 
 sudo systemctl stop icinga-ampel              # required before the lamp test
-sudo -u icinga-ampel python3 /opt/icinga-ampel/ampel.py --test
+sudo -u icinga-ampel python3 /usr/share/icinga-ampel/ampel.py --test   # /opt/icinga-ampel/ after a manual installation
 sudo systemctl start icinga-ampel
 ```
 
@@ -66,17 +66,7 @@ The [GitHub workflow](.github/workflows/debian-obs.yml) builds and checks the pa
 
 The version is the one in `debian/changelog` with the workflow run number appended.
 
-After installing `icinga-ampel_*_all.deb` with `sudo apt install ./icinga-ampel_*_all.deb`:
-
-1. `clewarecontrol` is only a recommended dependency, so check that it is installed: `clewarecontrol -l`.
-2. Edit `/etc/icinga-ampel/config.ini` and copy the CA certificate to `/etc/icinga-ampel/ca.crt`, owned by `root`, group `icinga-ampel`, mode `0640`.
-3. Run `sudo systemctl enable --now icinga-ampel`.
-
-The package creates the service user and installs the device rule and the systemd unit. The program is in `/usr/share/icinga-ampel/`, not `/opt/icinga-ampel/`, so the lamp test is `sudo -u icinga-ampel python3 /usr/share/icinga-ampel/ampel.py --test`.
-
-`sudo apt remove icinga-ampel` uninstalls the program; `apt purge` also deletes `config.ini`.
-
-If you installed manually before, first remove `/etc/systemd/system/icinga-ampel.service` and `/etc/udev/rules.d/60-icinga-ampel.rules`, which would override the packaged files.
+The packages are published in the [download repository](https://download.opensuse.org/repositories/home:/udoseidel/) for Debian and Raspbian 12 and 13. See [Install the Debian package](USER-GUIDE-icinga2-usb-ampel.md#install-the-debian-package) in the user guide.
 
 ## Development
 
@@ -95,6 +85,8 @@ No light, Icinga2 or systemd is needed. The end-to-end tests use `openssl` and a
 | `icinga_ampel/service.py` | Polling loop, stale data, logging, watchdog |
 | `icinga-ampel.service` | systemd unit |
 | `icinga-ampel.udev` | udev rule giving the service user access to the light |
+| `debian/` | Debian packaging |
+| `.github/workflows/debian-obs.yml` | Package checks and upload to the Build Service |
 | `tests/` | Unit and end-to-end tests |
 
 ## Documentation
@@ -114,7 +106,7 @@ These assumptions still need to be checked on real systems:
 - A never-checked object has no check result
 - `last_check` also reflects passive check results
 
-The Debian package has not been installed on a Raspberry Pi yet. The [user guide](USER-GUIDE-icinga2-usb-ampel.md) still describes the manual installation.
+The Debian package has not been installed on a Raspberry Pi yet.
 
 ## Limitations
 

@@ -4,7 +4,7 @@
 
 ## Installation
 
-The steps below are for a manual installation. To install the Debian package instead, see "Debian package" in the README; its program path differs from the one used here.
+There are two ways to install on the Raspberry Pi: the [Debian package](#install-the-debian-package) or a [manual installation](#manual-installation). Use one of them. Both need the API user on the Icinga2 server first.
 
 ### On the Icinga2 server
 
@@ -33,7 +33,49 @@ The steps below are for a manual installation. To install the Debian package ins
 
 4. Copy the CA certificate, usually `/var/lib/icinga2/certs/ca.crt`, to the Raspberry Pi. Do not copy any `.key` file.
 
-### On the Raspberry Pi
+### Install the Debian package
+
+The package is built on the openSUSE Build Service for Raspberry Pi OS and Debian 12 and 13. It creates the `icinga-ampel` service user and installs the program, the device rule and the systemd service.
+
+If you installed manually before, first remove `/etc/systemd/system/icinga-ampel.service` and `/etc/udev/rules.d/60-icinga-ampel.rules`, which would override the packaged files.
+
+1. Check that the clock is synchronised. The output should show `System clock synchronized: yes`.
+
+   ```
+   timedatectl
+   ```
+
+2. Add the package repository. The commands pick the one that matches your system: `Raspbian` for 32-bit Raspberry Pi OS, `Debian` otherwise.
+
+   ```
+   . /etc/os-release
+   case $ID in raspbian) dist=Raspbian ;; *) dist=Debian ;; esac
+   repo=https://download.opensuse.org/repositories/home:/udoseidel/${dist}_$VERSION_ID
+   sudo install -d -m 755 /etc/apt/keyrings
+   curl -fsSL $repo/Release.key | sudo tee /etc/apt/keyrings/icinga-ampel.asc >/dev/null
+   echo "deb [signed-by=/etc/apt/keyrings/icinga-ampel.asc] $repo/ /" | sudo tee /etc/apt/sources.list.d/icinga-ampel.list
+   ```
+
+3. Install the package.
+
+   ```
+   sudo apt update
+   sudo apt install icinga-ampel
+   ```
+
+4. Plug in the light and check that it is found, then that the service user can control it. The last two commands switch the red lamp on and off again. `clewarecontrol` is only a recommended dependency of the package, so it may not have been installed with it.
+
+   ```
+   sudo clewarecontrol -l
+   sudo -u icinga-ampel clewarecontrol -as 0 1
+   sudo -u icinga-ampel clewarecontrol -as 0 0
+   ```
+
+5. Continue with [Configuration](#configuration). The service is neither started nor enabled until you do that there.
+
+Later versions arrive with `sudo apt update && sudo apt upgrade`. Your configuration is kept, and a running service is restarted.
+
+### Manual installation
 
 1. Install the packages.
 
@@ -87,6 +129,8 @@ The steps below are for a manual installation. To install the Debian package ins
 
 ## Configuration
 
+With the Debian package, the directory and `config.ini` already exist: start at step 3.
+
 1. Create the configuration directory.
 
    ```
@@ -137,7 +181,7 @@ sudo systemctl restart icinga-ampel
 
 ## Legend card
 
-Print `LEGEND-CARD-icinga2-usb-ampel.html` from the project folder on A5, write the name of the Raspberry Pi on it and put it next to the light.
+Print `LEGEND-CARD-icinga2-usb-ampel.html` on A5 (in the project folder, or in `/usr/share/doc/icinga-ampel/` with the package), write the name of the Raspberry Pi on it and put it next to the light.
 
 ## What the signals mean
 
@@ -173,7 +217,8 @@ The test mode lights every signal, so you can spot a dead lamp. Run it from time
 2. Run the test mode. It prints the name of each signal while it is lit.
 
    ```
-   sudo -u icinga-ampel python3 /opt/icinga-ampel/ampel.py --test
+   sudo -u icinga-ampel python3 /usr/share/icinga-ampel/ampel.py --test   # Debian package
+   sudo -u icinga-ampel python3 /opt/icinga-ampel/ampel.py --test         # manual installation
    ```
 
 3. Check that the lamps match the printed names: red, yellow, green, and red with yellow.
@@ -207,6 +252,20 @@ Start with the log and the service status (`sudo systemctl status icinga-ampel`)
 | Off | Icinga2 returns no hosts or services | Permissions of the API user |
 | Off | The light or the Pi has no power or connection | Cable and power |
 | One lamp never lights | Dead lamp or failed command | Run the test mode, then read the log |
-| Light not found | USB connection or device rule | `sudo clewarecontrol -l`, then the same as `icinga-ampel`. If only the latter fails, check `/etc/udev/rules.d/60-icinga-ampel.rules` and replug the light |
+| Light not found | USB connection or device rule | `sudo clewarecontrol -l`, then the same as `icinga-ampel`. If only the latter fails, check the device rule `60-icinga-ampel.rules` (in `/usr/lib/udev/rules.d/` or `/lib/udev/rules.d/` with the package, in `/etc/udev/rules.d/` after a manual installation) and replug the light |
 | Always yellow | UNKNOWN, never-checked or noisy checks | The log names them; fix them in Icinga2 |
 | Does not match Icinga2 | State not yet confirmed, or an old result | Wait for confirmation; check when the object was last checked |
+
+## Uninstall
+
+With the Debian package:
+
+```
+sudo apt remove icinga-ampel    # keeps config.ini
+sudo apt purge icinga-ampel     # also deletes config.ini
+sudo rm /etc/apt/sources.list.d/icinga-ampel.list /etc/apt/keyrings/icinga-ampel.asc
+```
+
+Removing the package stops the service first. Files you added to `/etc/icinga-ampel/`, such as `ca.crt`, and the `icinga-ampel` user are kept.
+
+There are no uninstall instructions for a manual installation.
