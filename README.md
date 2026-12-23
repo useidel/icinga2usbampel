@@ -95,6 +95,8 @@ These assumptions still need to be checked on real systems:
 - A never-checked object has no check result
 - `last_check` also reflects passive check results
 
+Packaging, install and uninstall are not finalised. The plan is that only a single file needs to be copied to the Raspberry Pi. Until then, follow the manual steps in the [user guide](USER-GUIDE-icinga2-usb-ampel.md). There are no uninstall instructions yet.
+
 ## Limitations
 
 - If the Raspberry Pi freezes, the light may keep its last colour.
