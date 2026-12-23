@@ -81,7 +81,7 @@ jobs:
       - name: Install osc
         run: |
           apt-get update
-          apt-get -y install osc ca-certificates
+          apt-get -y install osc git ca-certificates
 
       - name: Install the OBS credentials
         env:
