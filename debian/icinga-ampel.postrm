@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+# Files added by hand, such as the CA certificate, are left in place.
+if [ "$1" = "purge" ]; then
+    rm -f /etc/icinga-ampel/config.ini
+    rmdir /etc/icinga-ampel 2>/dev/null || true
+fi
+
+#DEBHELPER#

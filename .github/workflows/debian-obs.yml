@@ -1,0 +1,101 @@
+# Package the software as a Debian package and let the openSUSE Build Service
+# (OBS) build it. OBS builds for every Debian and Raspbian repository and
+# architecture that is enabled in the OBS project.
+#
+# Needs the repository secret OBS_API_TOKEN with the content of an oscrc file.
+
+name: debian-obs
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OBS_PROJECT: home:useidel
+  OBS_PACKAGE: icinga2usbampel
+
+jobs:
+  # Check locally that the packages build and install, before OBS sees them.
+  package:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install packaging tools
+        run: |
+          apt-get update
+          apt-get -y install build-essential debhelper lintian python3 openssl
+
+      - name: Run the tests
+        run: python3 -B -m unittest discover -s tests -t .
+
+      # apt only upgrades to a higher version, so every build needs its own.
+      - name: Add the build number to the version
+        run: sed -i "1s/)/+${GITHUB_RUN_NUMBER})/" debian/changelog
+
+      - name: Build the source and binary packages
+        run: |
+          dpkg-buildpackage -us -uc
+          mkdir out
+          cp ../icinga-ampel_*.dsc ../icinga-ampel_*.tar.xz ../icinga-ampel_*.deb ../icinga-ampel_*.changes out/
+
+      - name: Check the packages
+        run: lintian --fail-on error out/*.changes
+
+      - name: Install, remove and purge the package
+        run: |
+          apt-get -y install ./out/*.deb
+          python3 -B /usr/share/icinga-ampel/ampel.py --help
+          apt-get -y purge icinga-ampel
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: debian-packages
+          path: out/
+          if-no-files-found: error
+
+  # Upload the source package. Never for pull requests.
+  obs:
+    needs: package
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    # Two check-ins at the same time would collide.
+    concurrency:
+      group: obs-upload
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: debian-packages
+          path: out
+
+      - name: Install osc
+        run: |
+          apt-get update
+          apt-get -y install osc ca-certificates
+
+      - name: Install the OBS credentials
+        env:
+          OSCRC: ${{ secrets.OBS_API_TOKEN }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.config/osc"
+          printf '%s\n' "$OSCRC" > "$HOME/.config/osc/oscrc"
+
+      - name: Upload the source package to OBS
+        run: |
+          osc checkout "$OBS_PROJECT" "$OBS_PACKAGE"
+          cd "$OBS_PROJECT/$OBS_PACKAGE"
+          rm -f icinga-ampel_*.dsc icinga-ampel_*.tar.xz
+          cp "$GITHUB_WORKSPACE"/out/*.dsc "$GITHUB_WORKSPACE"/out/*.tar.xz .
+          osc addremove
+          osc commit -m "GitHub run $GITHUB_RUN_NUMBER, commit $GITHUB_SHA"

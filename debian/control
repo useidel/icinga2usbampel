@@ -1,0 +1,18 @@
+Source: icinga-ampel
+Section: admin
+Priority: optional
+Maintainer: Udo Seidel <udoseidel@gmx.de>
+Build-Depends: debhelper-compat (= 12)
+Standards-Version: 4.5.0
+Homepage: https://github.com/useidel/icinga2usbampel
+Rules-Requires-Root: no
+
+Package: icinga-ampel
+Architecture: all
+Depends: ${misc:Depends}, python3 (>= 3.7), adduser, udev
+Recommends: clewarecontrol
+Description: show the worst Icinga2 state on a Cleware USB traffic light
+ A service that reads host and service states from the Icinga2 REST API and
+ shows the worst confirmed one on a Cleware USB traffic light.
+ .
+ The light is switched with clewarecontrol.

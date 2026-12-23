@@ -4,7 +4,7 @@
 
 ## Installation
 
-**Open:** packaging, install and uninstall are not finalised. The plan is that only a single file needs to be copied to the Raspberry Pi. Until then, use the manual steps below. There are no uninstall instructions yet.
+The steps below are for a manual installation. To install the Debian package instead, see "Debian package" in the README; its program path differs from the one used here.
 
 ### On the Icinga2 server
 

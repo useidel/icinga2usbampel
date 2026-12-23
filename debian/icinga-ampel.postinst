@@ -1,0 +1,27 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ]; then
+    adduser --system --group --quiet --no-create-home --home /nonexistent icinga-ampel
+
+    # The configuration holds the API password: never overwrite it, and keep
+    # it unreadable for others.
+    install -d -o root -g icinga-ampel -m 750 /etc/icinga-ampel
+    if [ ! -e /etc/icinga-ampel/config.ini ]; then
+        install -o root -g icinga-ampel -m 640 \
+            /usr/share/icinga-ampel/config.ini /etc/icinga-ampel/config.ini
+    fi
+
+    # Apply the device rule to a light that is already plugged in.
+    if [ -d /run/udev ]; then
+        udevadm control --reload-rules || true
+        udevadm trigger --action=add --subsystem-match=usb --subsystem-match=hidraw || true
+    fi
+fi
+
+#DEBHELPER#
+
+# After an upgrade, restart the service if it is running.
+if [ "$1" = "configure" ] && [ -n "$2" ] && [ -d /run/systemd/system ]; then
+    deb-systemd-invoke try-restart icinga-ampel.service || true
+fi

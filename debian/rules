@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+
+APPDIR = /usr/share/icinga-ampel
+
+%:
+	dh $@
+
+# The unit in the project folder is for a manual install in /opt.
+override_dh_auto_build:
+	sed 's|/opt/icinga-ampel/|$(APPDIR)/|g' icinga-ampel.service > debian/icinga-ampel.service
+	cp icinga-ampel.udev debian/icinga-ampel.udev
+
+# The tests run in the GitHub workflow. Their timing limits are not meant for
+# slow or emulated build hosts.
+override_dh_auto_test:
+
+# The configuration still holds placeholders, so do not enable or start.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start
+
+override_dh_installudev:
+	dh_installudev --priority=60
+
+override_dh_auto_clean:
+	rm -f debian/icinga-ampel.service debian/icinga-ampel.udev

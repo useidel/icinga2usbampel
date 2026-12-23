@@ -1,0 +1,8 @@
+# Keep the default exclusions, and never ship local settings or keys.
+tar-ignore
+tar-ignore = __pycache__
+tar-ignore = .claude
+tar-ignore = *.local.ini
+tar-ignore = *.crt
+tar-ignore = *.key
+tar-ignore = *.pem

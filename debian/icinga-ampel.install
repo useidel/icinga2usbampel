@@ -1,0 +1,3 @@
+ampel.py usr/share/icinga-ampel
+config.ini usr/share/icinga-ampel
+icinga_ampel/*.py usr/share/icinga-ampel/icinga_ampel
