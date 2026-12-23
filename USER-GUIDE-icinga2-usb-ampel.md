@@ -4,7 +4,7 @@
 
 ## Installation
 
-There are two ways to install on the Raspberry Pi: the [Debian package](#install-the-debian-package) or a [manual installation](#manual-installation). Use one of them. Both need the API user on the Icinga2 server first.
+There are three ways to install on the Raspberry Pi: the [Debian package](#install-the-debian-package) (Raspberry Pi OS and Debian), the [Fedora package](#install-the-fedora-package) or a [manual installation](#manual-installation). Use one of them. All need the API user on the Icinga2 server first.
 
 ### On the Icinga2 server
 
@@ -75,6 +75,45 @@ If you installed manually before, first remove `/etc/systemd/system/icinga-ampel
 
 Later versions arrive with `sudo apt update && sudo apt upgrade`. Your configuration is kept, and a running service is restarted.
 
+### Install the Fedora package
+
+The package is built on the openSUSE Build Service for Fedora 44, 45 and Rawhide. It creates the `icinga-ampel` service user and installs the program, the device rule and the systemd service. It has not been tried on a running Fedora system.
+
+If you installed manually before, first remove `/etc/systemd/system/icinga-ampel.service` and `/etc/udev/rules.d/60-icinga-ampel.rules`, which would override the packaged files.
+
+1. Check that the clock is synchronised. The output should show `System clock synchronized: yes`.
+
+   ```
+   timedatectl
+   ```
+
+2. Add the package repository.
+
+   ```
+   . /etc/os-release
+   sudo curl -fsSL -o /etc/yum.repos.d/icinga-ampel.repo https://download.opensuse.org/repositories/home:/udoseidel/Fedora_$VERSION_ID/home:udoseidel.repo
+   ```
+
+   On Rawhide, replace `Fedora_$VERSION_ID` with `Fedora_Rawhide`.
+
+3. Install the package and `clewarecontrol`. `dnf` asks you to accept the signing key of the repository.
+
+   ```
+   sudo dnf install icinga-ampel clewarecontrol
+   ```
+
+4. Plug in the light and check that it is found, then that the service user can control it. The last two commands switch the red lamp on and off again.
+
+   ```
+   sudo clewarecontrol -l
+   sudo -u icinga-ampel clewarecontrol -as 0 1
+   sudo -u icinga-ampel clewarecontrol -as 0 0
+   ```
+
+5. Continue with [Configuration](#configuration). The service is neither started nor enabled until you do that there.
+
+Later versions arrive with `sudo dnf upgrade`. Your configuration is kept, and a running service is restarted.
+
 ### Manual installation
 
 1. Install the packages.
@@ -129,7 +168,7 @@ Later versions arrive with `sudo apt update && sudo apt upgrade`. Your configura
 
 ## Configuration
 
-With the Debian package, the directory and `config.ini` already exist: start at step 3.
+With the Debian or Fedora package, the directory and `config.ini` already exist: start at step 3.
 
 1. Create the configuration directory.
 
@@ -181,7 +220,7 @@ sudo systemctl restart icinga-ampel
 
 ## Legend card
 
-Print `LEGEND-CARD-icinga2-usb-ampel.html` on A5 (in the project folder, or in `/usr/share/doc/icinga-ampel/` with the package), write the name of the Raspberry Pi on it and put it next to the light.
+Print `LEGEND-CARD-icinga2-usb-ampel.html` on A5 (in the project folder, or in `/usr/share/doc/icinga-ampel/` with a package), write the name of the Raspberry Pi on it and put it next to the light.
 
 ## What the signals mean
 
@@ -217,7 +256,7 @@ The test mode lights every signal, so you can spot a dead lamp. Run it from time
 2. Run the test mode. It prints the name of each signal while it is lit.
 
    ```
-   sudo -u icinga-ampel python3 /usr/share/icinga-ampel/ampel.py --test   # Debian package
+   sudo -u icinga-ampel python3 /usr/share/icinga-ampel/ampel.py --test   # Debian or Fedora package
    sudo -u icinga-ampel python3 /opt/icinga-ampel/ampel.py --test         # manual installation
    ```
 
@@ -252,7 +291,7 @@ Start with the log and the service status (`sudo systemctl status icinga-ampel`)
 | Off | Icinga2 returns no hosts or services | Permissions of the API user |
 | Off | The light or the Pi has no power or connection | Cable and power |
 | One lamp never lights | Dead lamp or failed command | Run the test mode, then read the log |
-| Light not found | USB connection or device rule | `sudo clewarecontrol -l`, then the same as `icinga-ampel`. If only the latter fails, check the device rule `60-icinga-ampel.rules` (in `/usr/lib/udev/rules.d/` or `/lib/udev/rules.d/` with the package, in `/etc/udev/rules.d/` after a manual installation) and replug the light |
+| Light not found | USB connection or device rule | `sudo clewarecontrol -l`, then the same as `icinga-ampel`. If only the latter fails, check the device rule `60-icinga-ampel.rules` (in `/usr/lib/udev/rules.d/` or `/lib/udev/rules.d/` with a package, in `/etc/udev/rules.d/` after a manual installation) and replug the light |
 | Always yellow | UNKNOWN, never-checked or noisy checks | The log names them; fix them in Icinga2 |
 | Does not match Icinga2 | State not yet confirmed, or an old result | Wait for confirmation; check when the object was last checked |
 
@@ -267,5 +306,14 @@ sudo rm /etc/apt/sources.list.d/icinga-ampel.list /etc/apt/keyrings/icinga-ampel
 ```
 
 Removing the package stops the service first. Files you added to `/etc/icinga-ampel/`, such as `ca.crt`, and the `icinga-ampel` user are kept.
+
+With the Fedora package:
+
+```
+sudo dnf remove icinga-ampel
+sudo rm /etc/yum.repos.d/icinga-ampel.repo
+```
+
+This stops the service first. A `config.ini` that you changed is kept as `config.ini.rpmsave`; delete it if you no longer need it, because it holds the API password. `ca.crt` and the `icinga-ampel` user are kept too.
 
 There are no uninstall instructions for a manual installation.

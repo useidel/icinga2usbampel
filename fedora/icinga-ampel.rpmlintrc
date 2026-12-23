@@ -1,0 +1,6 @@
+# The configuration holds the API password, so only root and the service's
+# group may read it.
+addFilter(r'non-standard-dir-perm /etc/icinga-ampel 750')
+addFilter(r'non-readable /etc/icinga-ampel/config.ini 640')
+# A project name, not a typing mistake.
+addFilter(r"spelling-error \('clewarecontrol'")

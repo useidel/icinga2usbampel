@@ -1,0 +1,111 @@
+# Package the software as a Fedora package and let the openSUSE Build Service
+# (OBS) build it. OBS builds for every Fedora repository and architecture that
+# is enabled in the OBS project. The same OBS package also holds the Debian
+# sources, see debian-obs.yml.
+#
+# Needs the repository secret OBS_API_TOKEN with the content of an oscrc file.
+
+name: fedora-obs
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  OBS_PROJECT: home:udoseidel
+  OBS_PACKAGE: icinga2usbampel
+
+jobs:
+  # Check locally that the packages build and install, before OBS sees them.
+  package:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install packaging tools
+        run: dnf -y install rpm-build systemd-rpm-macros rpmlint python3 openssl tar gzip findutils
+
+      - name: Run the tests
+        run: python3 -B -m unittest discover -s tests -t .
+
+      # debian/changelog holds the version for both kinds of package. dnf only
+      # upgrades to a higher version, so every build needs its own.
+      - name: Set the version and create the source archive
+        run: |
+          version="$(sed -n '1s/.*(\(.*\)).*/\1/p' debian/changelog)+${GITHUB_RUN_NUMBER}"
+          mkdir out
+          sed "s/^Version:.*/Version:        ${version}/" fedora/icinga-ampel.spec > out/icinga-ampel.spec
+          # Never ship local settings or keys.
+          tar -czf "out/icinga-ampel-${version}.tar.gz" \
+            --exclude=./out --exclude=.git --exclude=.claude --exclude=__pycache__ \
+            --exclude='*.local.ini' --exclude='*.crt' --exclude='*.key' --exclude='*.pem' \
+            --transform "s,^\.,icinga-ampel-${version}," .
+
+      - name: Build the source and binary packages
+        run: |
+          rpmbuild -ba --define "_topdir /tmp/rpmbuild" --define "_sourcedir $PWD/out" out/icinga-ampel.spec
+
+      - name: Check the packages
+        run: rpmlint -r fedora/icinga-ampel.rpmlintrc out/icinga-ampel.spec /tmp/rpmbuild/SRPMS/*.rpm /tmp/rpmbuild/RPMS/noarch/*.rpm
+
+      - name: Install and remove the package
+        run: |
+          dnf -y install /tmp/rpmbuild/RPMS/noarch/*.rpm
+          python3 -B /usr/share/icinga-ampel/ampel.py --help
+          dnf -y remove icinga-ampel
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fedora-packages
+          path: out/
+          if-no-files-found: error
+
+  # Upload the spec file and the source archive. Never for pull requests.
+  obs:
+    needs: package
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    # Two check-ins at the same time would collide. The Debian workflow uses the
+    # same group; "queue" keeps a waiting upload from being cancelled.
+    concurrency:
+      group: obs-upload
+      queue: max
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: fedora-packages
+          path: out
+
+      - name: Install osc
+        run: dnf -y install osc git-core ca-certificates
+
+      - name: Install the OBS credentials
+        env:
+          OSCRC: ${{ secrets.OBS_API_TOKEN }}
+        run: |
+          umask 077
+          mkdir -p "$HOME/.config/osc"
+          printf '%s\n' "$OSCRC" > "$HOME/.config/osc/oscrc"
+
+      - name: Upload the sources to OBS
+        env:
+          # Handed over as a variable so that the shell never runs any of it.
+          # A manual run has no commit message.
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          osc checkout "$OBS_PROJECT" "$OBS_PACKAGE"
+          cd "$OBS_PROJECT/$OBS_PACKAGE"
+          rm -f icinga-ampel.spec icinga-ampel-*.tar.gz
+          cp "$GITHUB_WORKSPACE"/out/icinga-ampel.spec "$GITHUB_WORKSPACE"/out/*.tar.gz .
+          osc addremove
+          osc commit -m "${COMMIT_MSG:-Manual run of commit $GITHUB_SHA}"

@@ -9,7 +9,7 @@ The program is written in Python, drives the light through clewarecontrol and is
 | Language | Python | The maintainer is comfortable with it, and speed is not a concern |
 | Light control | Call clewarecontrol, kept in a separate part of the program | Already tested on the Raspberry Pi; it can be replaced without touching the colour rules |
 | Service manager | systemd runs and restarts the program | Already part of Raspberry Pi OS |
-| Packaging | One Debian package, `icinga-ampel`, for all architectures, built on the openSUSE Build Service from a GitHub workflow | Meets the single-file requirement; `apt` installs, upgrades and removes it |
+| Packaging | A Debian and a Fedora package, both named `icinga-ampel` and independent of the architecture, built on the openSUSE Build Service from GitHub workflows | Meets the single-file requirement; `apt` or `dnf` installs, upgrades and removes it |
 
 ## Handling F10
 
@@ -76,15 +76,15 @@ The 120-second and 10-minute limits from F11 are fixed, not settings. The passwo
 
 ## Packaging, install and uninstall
 
-The PRD requires that only a single file needs to be copied to the Raspberry Pi. That file is the Debian package; it can also be installed from the download repository. The steps are in the [user guide](USER-GUIDE-icinga2-usb-ampel.md).
+The PRD requires that only a single file needs to be copied to the Raspberry Pi. That file is the package: Debian for Raspberry Pi OS and Debian, RPM for Fedora. It can also be installed from the download repository. The steps are in the [user guide](USER-GUIDE-icinga2-usb-ampel.md).
 
 | Topic | Behaviour |
 | --- | --- |
 | Program | Installed in `/usr/share/icinga-ampel/`; a manual installation uses `/opt/icinga-ampel/` |
 | Service user and device rule | Set up by the package |
-| Configuration | The template is copied to `/etc/icinga-ampel/config.ini` only if the file is missing |
+| Configuration | The template is installed as `/etc/icinga-ampel/config.ini`; a configuration you have changed is not overwritten |
 | Service | Not enabled or started on install, because the configuration still holds placeholders; restarted on upgrade if running |
-| Uninstall | `apt remove` stops the service and removes the program; `apt purge` also deletes `config.ini` |
+| Uninstall | `apt remove` or `dnf remove` stops the service and removes the program. `apt purge` also deletes `config.ini`; `dnf` keeps a changed one as `config.ini.rpmsave` |
 
 The configuration and the CA certificate are still set up by hand. `clewarecontrol` is only a recommended dependency.
 

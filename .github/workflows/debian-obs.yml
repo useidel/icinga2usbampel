@@ -71,6 +71,7 @@ jobs:
     # Two check-ins at the same time would collide.
     concurrency:
       group: obs-upload
+      queue: max
 
     steps:
       - uses: actions/download-artifact@v8
