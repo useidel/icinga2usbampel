@@ -2,7 +2,7 @@
 
 Dec 22, 2026 · Udo Seidel
 
-Version 1 of the requirements, final.
+Version 1.1 of the requirements, final.
 
 Design choices are recorded separately: [Design note](DESIGN-icinga2-usb-ampel.md)
 
@@ -71,6 +71,7 @@ When there is more than one problem, the most severe state wins: the highest mat
 - **Load:** polls every 15 seconds by default, which fits the 30-second target.
 - **Privileges:** runs without root; a device rule grants access to the USB light.
 - **Diagnostics:** logs state changes and errors to the system journal.
+- **Packaging:** the final software is easy to package, install and uninstall: only a single file needs to be copied to the Raspberry Pi.
 - **Hardware:** USB traffic light from Cleware GmbH. Red and yellow must be able to light at the same time (verified by testing).
 
 ## Milestones, risks and open questions

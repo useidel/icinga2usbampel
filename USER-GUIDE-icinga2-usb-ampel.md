@@ -4,6 +4,8 @@
 
 ## Installation
 
+**Open:** packaging, install and uninstall are not finalised. The plan is that only a single file needs to be copied to the Raspberry Pi. Until then, use the manual steps below. There are no uninstall instructions yet.
+
 ### On the Icinga2 server
 
 1. If the API is not enabled yet, enable it and restart Icinga2. In a setup with satellites or agents it is normally enabled already, so skip this step.

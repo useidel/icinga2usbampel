@@ -73,6 +73,14 @@ The 120-second and 10-minute limits from F11 are fixed, not settings. The passwo
 - The service is stopped before the test mode (F8) runs, and started again afterwards.
 - The clocks of the Raspberry Pi and the Icinga2 server are kept synchronised, because F11 compares their times.
 
+## Open items
+
+The PRD requires that only a single file needs to be copied to the Raspberry Pi. How to do this is not yet decided:
+
+- [ ] Packaging
+- [ ] Install
+- [ ] Uninstall
+
 ## To verify in milestone 1
 
 - [x] Passed: a normal user can control the light without sudo
